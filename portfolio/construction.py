@@ -28,6 +28,16 @@ def portfolio_returns_drift(weights: pd.Series, returns: pd.DataFrame, start, en
     return portfolio_returns, drift_weights
 
 
+def turnover(old_weights: pd.Series, new_weights: pd.Series) -> float:
+    """
+    Fraction of the portfolio traded when moving from `old_weights` to `new_weights`.
+
+    Counts both sides: selling 10% of one stock and buying 10% of another is 0.2.
+    A stock missing from one side counts as weight 0, so buying a portfolio from cash is 1.0.
+    """
+    return float(new_weights.sub(old_weights, fill_value=0.0).abs().sum())
+
+
 def weight_by_rank(scores: pd.Series, n: int) -> pd.Series:
     """Top n stocks, weighted by the square root of their rank: the best stock gets the largest weight."""
     portfolio = scores.nlargest(n)

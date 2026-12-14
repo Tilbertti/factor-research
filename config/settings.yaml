@@ -17,6 +17,10 @@ markets:
 #   min_traded_value   minimum median daily traded value (close x volume), local currency
 #   min_price          minimum raw close price, local currency
 #   min_history        trading days of history required before a stock is eligible
+#
+# cost_bps: one-way trading cost in basis points (1 bp = 0.01%), charged on every
+#           euro/dollar bought or sold: commission + half the bid-ask spread + price impact.
+#           0 = no costs. Rough guides: large US stocks 5-10, Finnish mid/small caps 20-40.
 # ---------------------------------------------------------------------------
 strategies:
   momentum_fi:
@@ -25,7 +29,8 @@ strategies:
     factor: momentum
     n_positions: 10
     weighting: equal          # equal | rank
-    rebalance_freq: ME        # ME = month end
+    rebalance_freq: QE       # ME = month end
+    cost_bps: 10
     start_date: "2016-01-01"
     benchmark: "OMXHGI.INDX"
 
@@ -36,5 +41,6 @@ strategies:
     n_positions: 50
     weighting: equal
     rebalance_freq: ME
+    cost_bps: 10
     start_date: "2000-01-01"
     benchmark:

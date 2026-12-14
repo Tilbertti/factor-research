@@ -97,6 +97,7 @@ strategies:
     n_positions: 10
     weighting: rank          # equal | rank
     rebalance_freq: ME        # pandas frequency, ME = month end
+    cost_bps: 25              # one-way trading cost in basis points, 0 = none
     start_date: "2016-01-01"
     benchmark: "OMXHGI.INDX"  # EODHD supported ticker 
 ```
@@ -118,6 +119,8 @@ To add a strategy, add a block under `strategies`. To add a market, add its EODH
 
 **Portfolio:** on the last trading day of each period, buy the `n_positions` highest-scoring stocks at the close, weighted equally or by rank (where `rank` gives the best stock the largest weight). Hold them without rebalancing until the next rebalance date. A stock with no price on a day contributes a 0% return, so its position keeps its last value.
 
+**Transaction costs:** at each rebalance, turnover is the sum of absolute differences between the drifted weights just before the rebalance and the new target weights (buying a full portfolio from cash = 100%). The cost is turnover × `cost_bps` and is deducted from the first day's return of the period. A stock that stays in the portfolio only pays for its small top-up or trim. The run prints the yearly turnover and the yearly cost drag.
+
 ## Results
 
 Each run writes `results/<strategy>/`:
@@ -137,7 +140,7 @@ Each run writes `results/<strategy>/`:
 
 ## Known limitations
 
-- **No transaction costs or slippage.**
+- **Simple cost model:** one flat cost rate per strategy. Real costs vary with stock liquidity, trade size and time; small, thinly traded stocks cost more than the average rate.
 - **No data cleaning** beyond the universe filters. Extreme returns from bad ticks or split errors are not removed.
 - **Delistings are treated as 0% returns** after the last price. A bankruptcy, which in reality is close to −100%, is therefore treated too kindly.
 - **Reused tickers:** when an old and a new company share a ticker, EODHD has only one price series, and only one listing row is kept.
@@ -147,6 +150,6 @@ Each run writes `results/<strategy>/`:
 
 - More factors (value, quality, low volatility) and multi-factor portfolios
 - Benchmark comparison (an equal-weight universe portfolio, or a market index)
-- Transaction cost model
+- Cost per stock based on its liquidity, instead of one flat rate
 - Portfolio size as a fraction of the universe, for fairer comparisons between markets
 - A few `pytest` tests for the weighting and universe functions

@@ -44,6 +44,8 @@ def check_strategy(config: dict, name: str) -> dict:
         (params.get("weighting") in WEIGHT_FUNCTIONS, f"weighting must be one of {list(WEIGHT_FUNCTIONS)}"),
         (isinstance(params.get("n_positions"), int), "n_positions must be a whole number"),
         (isinstance(params.get("universe"), dict), "universe rules are missing"),
+        (isinstance(params.get("cost_bps", 0), (int, float)) and params.get("cost_bps", 0) >= 0,
+         "cost_bps must be a number >= 0 (leave it out for no costs)"),
     ]
     errors = [message for ok, message in checks if not ok]
     if errors:

@@ -17,7 +17,7 @@ from data.universe import build_universe
 from factors.momentum import calculate_momentum, cross_sectional_zscore
 from paths import SETTINGS
 from portfolio.backtest import run_backtest
-from portfolio.construction import WEIGHT_FUNCTIONS
+from portfolio.construction import SIDES, WEIGHT_FUNCTIONS
 from portfolio.save_results import save_results
 
 # Factor name in config -> function that turns adjusted prices into scores.
@@ -42,6 +42,7 @@ def check_strategy(config: dict, name: str) -> dict:
         (params.get("market") in config.get("markets", {}), f"market {params.get('market')!r} is not under 'markets'"),
         (params.get("factor") in FACTOR_FUNCTIONS, f"factor must be one of {list(FACTOR_FUNCTIONS)}"),
         (params.get("weighting") in WEIGHT_FUNCTIONS, f"weighting must be one of {list(WEIGHT_FUNCTIONS)}"),
+        (params.get("side", "long_only") in SIDES, f"side must be one of {list(SIDES)}"),
         (isinstance(params.get("n_positions"), int), "n_positions must be a whole number"),
         (isinstance(params.get("universe"), dict), "universe rules are missing"),
         (isinstance(params.get("cost_bps", 0), (int, float)) and params.get("cost_bps", 0) >= 0,
@@ -74,19 +75,22 @@ def run(strategy_name: str, refresh: bool = False):
 
     # 4. Backtest.
     returns = prices.pct_change()
-    strategy_returns = run_backtest(returns, scores, params)
-    total = (1 + strategy_returns).prod() - 1
-    print(f"Backtest: {strategy_returns.index[0].date()} to {strategy_returns.index[-1].date()}, "
-          f"total return {total:.1%}")
+    results = run_backtest(returns, scores, params)
+    years = (results.index[-1] - results.index[0]).days / 365.25
+    print(f"Backtest: {results.index[0].date()} to {results.index[-1].date()} ({params.get('side', 'long_only')})")
+    labels = {"net": "strategy, after costs", "long": "long leg, before costs", "short": "short leg, before costs"}
+    for column in results.columns:
+        cagr = (1 + results[column]).prod() ** (1 / years) - 1
+        print(f"  CAGR {cagr:7.2%}  {labels[column]}")
 
     # 5. Add benchmark to results if configured
     benchmark = None
     if params.get("benchmark"):
         benchmark = fetch_benchmark(params["benchmark"])
-        benchmark = benchmark.reindex(strategy_returns.index).fillna(0.0)
+        benchmark = benchmark.reindex(results.index).fillna(0.0)
 
     # 6. Results, with the full settings that produced them.
-    save_results(strategy_returns, strategy_name, {"strategy": params, "market": {market: market_config}}, benchmark)
+    save_results(results, strategy_name, {"strategy": params, "market": {market: market_config}}, benchmark)
 
 
 if __name__ == "__main__":

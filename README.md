@@ -97,6 +97,7 @@ strategies:
     n_positions: 10
     weighting: rank          # equal | rank
     rebalance_freq: ME        # pandas frequency, ME = month end
+    side: long_only           # long_only | long_short | short_only
     cost_bps: 25              # one-way trading cost in basis points, 0 = none
     start_date: "2016-01-01"
     benchmark: "OMXHGI.INDX"  # EODHD supported ticker 
@@ -119,13 +120,15 @@ To add a strategy, add a block under `strategies`. To add a market, add its EODH
 
 **Portfolio:** on the last trading day of each period, buy the `n_positions` highest-scoring stocks at the close, weighted equally or by rank (where `rank` gives the best stock the largest weight). Hold them without rebalancing until the next rebalance date. A stock with no price on a day contributes a 0% return, so its position keeps its last value.
 
+**Long, short or both (`side`):** `long_only` buys the best stocks. `short_only` shorts the `n_positions` worst stocks, using the same weighting on the negated scores (with `rank`, the worst stock gets the largest short). `long_short` holds both: 100% long and 100% short per unit of capital, so the return is roughly long-leg return minus short-leg return and the market's direction mostly cancels out. If fewer than 2 × `n_positions` stocks are eligible, both sides are cut to half of the eligible stocks so no stock is held long and short at once. The results file has the net return (after costs) and each leg on its own (before costs), which shows whether the return comes from the winners, the losers, or both.
+
 **Transaction costs:** at each rebalance, turnover is the sum of absolute differences between the drifted weights just before the rebalance and the new target weights (buying a full portfolio from cash = 100%). The cost is turnover × `cost_bps` and is deducted from the first day's return of the period. A stock that stays in the portfolio only pays for its small top-up or trim. The run prints the yearly turnover and the yearly cost drag.
 
 ## Results
 
 Each run writes `results/<strategy>/`:
 
-- `strategy_returns.parquet`: daily strategy returns
+- `strategy_returns.parquet`: daily returns. Column `net` is the strategy after costs; `long` and `short` are each leg on its own, before costs
 - `config.json`: the exact strategy and market settings used
 - `report.html`: QuantStats performance report
 
@@ -142,7 +145,9 @@ Each run writes `results/<strategy>/`:
 
 - **Simple cost model:** one flat cost rate per strategy. Real costs vary with stock liquidity, trade size and time; small, thinly traded stocks cost more than the average rate.
 - **No data cleaning** beyond the universe filters. Extreme returns from bad ticks or split errors are not removed.
-- **Delistings are treated as 0% returns** after the last price. A bankruptcy, which in reality is close to −100%, is therefore treated too kindly.
+- **Delistings are treated as 0% returns** after the last price. A bankruptcy, which in reality is close to −100%, is therefore treated too kindly for longs, and too harshly for shorts (the short's best outcome is missed).
+- **Shorting is idealised:** no borrow fees, no margin, no interest on cash, and every stock is assumed shortable. In practice many small Finnish stocks are expensive or impossible to borrow, so short-side results are optimistic.
+- **Momentum crashes:** long-short momentum can lose heavily in sharp market rebounds, when the beaten-down losers it is short rise the most.
 - **Reused tickers:** when an old and a new company share a ticker, EODHD has only one price series, and only one listing row is kept.
 - **Downloads that fail are skipped** (listed in `data/<market>/failed_tickers.json`). If many delisted stocks fail, some survivorship bias remains.
 

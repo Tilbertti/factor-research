@@ -6,22 +6,23 @@ import quantstats as qs
 from paths import RESULTS
 
 
-def save_results(returns: pd.Series, strategy_name: str, config: dict, benchmark: pd.Series | None = None):
+def save_results(returns: pd.DataFrame, strategy_name: str, config: dict, benchmark: pd.Series | None = None):
     """
     Save a strategy's results to results/<strategy_name>/:
-      strategy_returns.parquet  daily strategy returns
+      strategy_returns.parquet  daily returns: net (after costs) and each leg (before costs)
       config.json               the settings that produced them
-      report.html               QuantStats performance report
-    """
-    returns = returns.rename(strategy_name)
+      report.html               QuantStats performance report of the net returns
 
+    returns: the DataFrame from run_backtest, with a "net" column.
+    """
     path = RESULTS / strategy_name
     path.mkdir(parents=True, exist_ok=True)
 
-    returns.to_frame().to_parquet(path / "strategy_returns.parquet")
+    returns.to_parquet(path / "strategy_returns.parquet")
 
     with open(path / "config.json", "w") as f:
         json.dump(config, f, indent=4)
 
-    qs.reports.html(returns, benchmark, output=str(path / "report.html"), title=strategy_name)
+    net = returns["net"].rename(strategy_name)
+    qs.reports.html(net, benchmark, output=str(path / "report.html"), title=strategy_name)
     print(f"Results saved to {path}")
